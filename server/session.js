@@ -6,6 +6,10 @@ export const SESSION_TTL_SECONDS = 365 * 24 * 60 * 60;
 const RENEW_BEFORE_SECONDS = 30 * 24 * 60 * 60;
 const VERSION = 'v1';
 
+function validPassword(password) {
+  return typeof password === 'string' && password.length > 0;
+}
+
 function signature(payload, password) {
   // Domain separation prevents this token from being used for other purposes.
   return createHmac('sha256', password)
@@ -14,6 +18,12 @@ function signature(payload, password) {
 }
 
 export function issueSession(password, now = Date.now()) {
+  if (!validPassword(password)) {
+    throw new TypeError('A non-empty session password is required');
+  }
+  if (!Number.isFinite(now)) {
+    throw new TypeError('A finite session timestamp is required');
+  }
   const expires = Math.floor(now / 1000) + SESSION_TTL_SECONDS;
   const nonce = randomBytes(24).toString('base64url');
   const payload = `${VERSION}.${expires}.${nonce}`;
@@ -21,6 +31,7 @@ export function issueSession(password, now = Date.now()) {
 }
 
 export function verifySession(token, password, now = Date.now()) {
+  if (!validPassword(password) || !Number.isFinite(now)) return null;
   if (typeof token !== 'string' || token.length > 200) return null;
   const match = token.match(/^v1\.(\d{1,12})\.([A-Za-z0-9_-]{32})\.([A-Za-z0-9_-]{43})$/);
   if (!match) return null;
