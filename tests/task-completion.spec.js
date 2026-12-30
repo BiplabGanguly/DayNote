@@ -1,0 +1,25 @@
+import {test,expect} from '@playwright/test';
+test('Alt+X toggles selected task text and checklist completion',async({page})=>{
+ await page.goto('/');await expect(page.getByRole('heading',{name:'Today',exact:true})).toBeVisible();
+ await page.locator('.top-new').click();
+ await page.getByRole('textbox',{name:'Note title',exact:true}).fill('Completion test');
+ const editor=page.getByRole('textbox',{name:'Note content',exact:true});
+ await editor.fill('Review report\n- [ ] Send email');
+ await editor.evaluate(el=>el.setSelectionRange(0,13));
+ await editor.press('Alt+x');await expect(editor).toHaveValue('~~Review report~~\n- [ ] Send email');
+ await editor.press('Alt+x');await expect(editor).toHaveValue('Review report\n- [ ] Send email');
+ await editor.evaluate(el=>el.setSelectionRange(2,2));
+ await editor.press('Alt+x');await expect(editor).toHaveValue('~~Review report~~\n- [ ] Send email');
+ await editor.evaluate(el=>el.setSelectionRange(el.value.length,el.value.length));
+ await editor.press('Alt+x');await expect(editor).toHaveValue('~~Review report~~\n- [x] Send email');
+ await page.getByRole('button',{name:'Done',exact:true}).click();
+ const card=page.getByTestId('note-card').filter({hasText:'Completion test'});
+ await expect(card.locator('del')).toHaveText('Review report');
+ await expect(card.getByRole('checkbox')).toBeChecked();
+ await card.getByRole('button',{name:'Expand note'}).click();
+ const expanded=page.getByRole('textbox',{name:'Expanded note content',exact:true});
+ await expanded.fill('Expanded task');
+ await expanded.press('Alt+x');await expect(expanded).toHaveValue('~~Expanded task~~');
+ await page.getByRole('button',{name:'Markdown preview'}).click();
+ await expect(page.locator('.expanded-preview del')).toHaveText('Expanded task');
+});

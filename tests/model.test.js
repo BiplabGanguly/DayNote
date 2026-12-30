@@ -1,0 +1,9 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {emptyWorkspace,newNote,newCategory,workspaceSchema,matchingNotes,updateNote,shiftDate,dateIn,demoWorkspace} from '../shared/model.js';
+test('empty and demo workspace have valid schema',()=>{assert.equal(workspaceSchema.safeParse(emptyWorkspace()).success,true);assert.equal(workspaceSchema.safeParse(demoWorkspace()).success,true)});
+test('a note appears in multiple categories without duplication',()=>{const w=emptyWorkspace(),c1=newCategory('domain','Office'),c2=newCategory('tab','SQL');w.categories=[c1,c2];w.notes=[newNote(dateIn(),[c1.id,c2.id,c1.id],{title:'Query'})];assert.equal(w.notes[0].categoryIds.length,2);assert.equal(matchingNotes(w,c1.id)[0].id,matchingNotes(w,c2.id)[0].id);assert.equal(workspaceSchema.safeParse(w).success,true)});
+test('rejects duplicate and orphan relationships',()=>{const w=emptyWorkspace();w.notes=[newNote(dateIn(),['missing'])];assert.equal(workspaceSchema.safeParse(w).success,false)});
+test('editing captures prior version within history window',()=>{const n=newNote(dateIn(),[],{title:'Original',content:'Old'});const b=updateNote(n,{content:'New'});assert.equal(b.versions[0].content,'Old');assert.equal(b.version,2);assert.equal(updateNote(b,{content:'More'}).versions.length,1)});
+test('calendar date changes preserve date semantics',()=>{assert.equal(shiftDate('2026-12-31',1),'2027-01-01');assert.equal(shiftDate('2026-03-01',-1),'2026-02-28')});
+test('archive and trash are not in normal workspace',()=>{const w=emptyWorkspace();w.notes=[newNote(dateIn(),[],{isArchived:true}),newNote(dateIn(),[],{isDeleted:true}),newNote(dateIn())];assert.equal(matchingNotes(w,'all').length,1);assert.equal(matchingNotes(w,'archive').length,1);assert.equal(matchingNotes(w,'trash').length,1)});
